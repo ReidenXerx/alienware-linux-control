@@ -1,0 +1,28 @@
+[Unit]
+Description=Alienware Enhanced Thermal Management v4.0 with Resume Detection
+Documentation=https://github.com/vadim-alienware/alienware-linux-control
+After=multi-user.target
+Wants=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/alienware-thermal-v4.py
+Restart=always
+RestartSec=10
+User=root
+StandardOutput=journal
+StandardError=journal
+
+# Environment
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/dell/dcc
+
+# Security settings
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=false
+ReadWritePaths=/tmp /var/tmp /sys/class/hwmon /sys/class/power_supply /proc /var/tmp/alienware-control
+PrivateTmp=false
+
+[Install]
+WantedBy=multi-user.target

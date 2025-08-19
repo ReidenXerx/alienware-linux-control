@@ -1,0 +1,10 @@
+[Unit]
+Description=Alienware Thermal Monitor Report
+Documentation=https://github.com/vadim-alienware/alienware-linux-control
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/alienware-thermal-status.sh report
+User=root
+StandardOutput=journal
+StandardError=journal

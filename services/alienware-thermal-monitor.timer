@@ -1,0 +1,11 @@
+[Unit]
+Description=Alienware Thermal Monitor Timer
+Documentation=https://github.com/vadim-alienware/alienware-linux-control
+Requires=alienware-thermal-monitor.service
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+
+[Install]
+WantedBy=timers.target
