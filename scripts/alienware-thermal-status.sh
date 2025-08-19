@@ -496,7 +496,7 @@ case "$1" in
         fi
         ;;
     "current")
-        local mode=$(get_current_thermal_mode)
+        mode=$(get_current_thermal_mode)
         echo -e "Current thermal mode: ${MAGENTA}$mode${NC}"
         ;;
     "start-service")
@@ -521,8 +521,8 @@ case "$1" in
         generate_report
         ;;
     "temps")
-        local cpu_temp=$(read_cpu_temperature)
-        local battery_temp=$(read_battery_temperature)
+        cpu_temp=$(read_cpu_temperature)
+        battery_temp=$(read_battery_temperature)
         echo "CPU: ${cpu_temp}°C"
         echo "Battery: ${battery_temp}°C"
         ;;

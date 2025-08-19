@@ -278,18 +278,47 @@ install_configs() {
     
     # Install user config if it doesn't exist
     if [ ! -f "$CONFIG_DIR_USER/thermal-config.conf" ]; then
-        cp "$SCRIPT_DIR/configs/thermal-config.conf" "$CONFIG_DIR_USER/"
-        success "Installed user config: $CONFIG_DIR_USER/thermal-config.conf"
+        if [ -f "$SCRIPT_DIR/config/thermal-config.conf" ]; then
+            cp "$SCRIPT_DIR/config/thermal-config.conf" "$CONFIG_DIR_USER/"
+            success "Installed user config: $CONFIG_DIR_USER/thermal-config.conf"
+        else
+            # Create default config if none exists
+            cat > "$CONFIG_DIR_USER/thermal-config.conf" << 'EOF'
+# Alienware Thermal Control Configuration
+# Temperature thresholds (Celsius)
+CPU_TEMP_THRESHOLD=70
+BATTERY_TEMP_THRESHOLD=35
+TEMP_HYSTERESIS=5
+
+# Monitoring settings
+MONITOR_INTERVAL=30
+LOG_LEVEL=INFO
+
+# Thermal mode preferences
+DEFAULT_CHARGING_MODE=Balanced
+DEFAULT_BATTERY_MODE=Cool
+EMERGENCY_MODE=Cool
+
+# Service settings
+ENABLE_NOTIFICATIONS=true
+AUTO_START=true
+EOF
+            success "Created default user config: $CONFIG_DIR_USER/thermal-config.conf"
+        fi
     else
         warning "User config exists, creating backup..."
         cp "$CONFIG_DIR_USER/thermal-config.conf" "$CONFIG_DIR_USER/thermal-config.conf.backup.$(date +%Y%m%d_%H%M%S)"
-        cp "$SCRIPT_DIR/configs/thermal-config.conf" "$CONFIG_DIR_USER/thermal-config.conf.new"
-        info "New config saved as: $CONFIG_DIR_USER/thermal-config.conf.new"
+        if [ -f "$SCRIPT_DIR/config/thermal-config.conf" ]; then
+            cp "$SCRIPT_DIR/config/thermal-config.conf" "$CONFIG_DIR_USER/thermal-config.conf.new"
+            info "New config saved as: $CONFIG_DIR_USER/thermal-config.conf.new"
+        fi
     fi
     
-    # Install system config
-    sudo cp "$SCRIPT_DIR/configs/system-config.conf" "$CONFIG_DIR_SYSTEM/"
-    success "Installed system config: $CONFIG_DIR_SYSTEM/system-config.conf"
+    # Install system config if it exists
+    if [ -f "$SCRIPT_DIR/config/system-config.conf" ]; then
+        sudo cp "$SCRIPT_DIR/config/system-config.conf" "$CONFIG_DIR_SYSTEM/"
+        success "Installed system config: $CONFIG_DIR_SYSTEM/system-config.conf"
+    fi
 }
 
 # Install systemd services

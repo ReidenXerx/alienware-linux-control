@@ -1,10 +1,21 @@
-# 🛸 Alienware Linux Control
+<div align="center">
 
-**Advanced thermal management and system control for Alienware laptops on Linux**
+# Alienware Linux Control
 
-A comprehensive, production-ready solution for managing Alienware laptop thermal profiles, fan control, and system monitoring on Linux distributions. This project provides intelligent thermal management with multiple trigger conditions, automatic resume detection, and seamless integration with your Linux desktop.
+🔥 **Universal Thermal Management System for Alienware Laptops** 🔥
 
-## ✨ Features
+A comprehensive, cross-distribution thermal management solution that provides intelligent cooling, interactive control, and seamless system integration for Alienware laptops running Linux.
+
+[![License](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
+[![Shell](https://img.shields.io/badge/Shell-Bash-green.svg)](https://www.gnu.org/software/bash/)
+[![Python](https://img.shields.io/badge/Python-3.6%2B-yellow.svg)](https://www.python.org/)
+[![Distros](https://img.shields.io/badge/Distros-Ubuntu%20%7C%20Fedora%20%7C%20Arch%20%7C%20openSUSE-blue.svg)](#system-requirements)
+
+</div>
+
+---
+
+## ✨ **Features**
 
 ### 🌡️ **Smart Thermal Management**
 - **Multi-condition triggers**: CPU temperature, battery temperature, and charger status
