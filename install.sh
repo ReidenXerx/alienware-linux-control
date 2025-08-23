@@ -161,28 +161,162 @@ get_package_manager() {
     info "Using package manager: $PKG_MANAGER"
 }
 
+# Automatic CCTK installation
+install_cctk_automatically() {
+    log "Attempting automatic CCTK installation..."
+    
+    local cctk_installed=false
+    local temp_dir="/tmp/cctk_install_$$"
+    
+    # Create temporary directory
+    mkdir -p "$temp_dir"
+    cd "$temp_dir"
+    
+    case "$DISTRO" in
+        "ubuntu"|"debian"|"pop"|"mint"|"elementary")
+            info "Downloading CCTK for Debian/Ubuntu..."
+            # Try to download the latest CCTK .deb package
+            if curl -L -o "cctk.deb" "https://dl.dell.com/FOLDER10899486M/1/command-configure_4.12.0-366.ubuntu22_amd64.deb" 2>/dev/null; then
+                info "Installing CCTK package..."
+                if sudo dpkg -i "cctk.deb" 2>/dev/null || sudo apt-get install -f -y 2>/dev/null; then
+                    cctk_installed=true
+                fi
+            fi
+            ;;
+        "fedora"|"rhel"|"centos"|"rocky"|"almalinux")
+            info "Downloading CCTK for RHEL/Fedora..."
+            # Try to download the latest CCTK .rpm package
+            if curl -L -o "cctk.rpm" "https://dl.dell.com/FOLDER10899486M/1/command-configure-4.12.0-366.rhel9.x86_64.rpm" 2>/dev/null; then
+                info "Installing CCTK package..."
+                if sudo rpm -i "cctk.rpm" 2>/dev/null || sudo dnf install -y "./cctk.rpm" 2>/dev/null; then
+                    cctk_installed=true
+                fi
+            fi
+            ;;
+        "opensuse"|"opensuse-leap"|"opensuse-tumbleweed")
+            info "Downloading CCTK for openSUSE..."
+            # Try RHEL package on openSUSE
+            if curl -L -o "cctk.rpm" "https://dl.dell.com/FOLDER10899486M/1/command-configure-4.12.0-366.rhel9.x86_64.rpm" 2>/dev/null; then
+                info "Installing CCTK package..."
+                if sudo rpm -i "cctk.rpm" 2>/dev/null || sudo zypper install -y "./cctk.rpm" 2>/dev/null; then
+                    cctk_installed=true
+                fi
+            fi
+            ;;
+        "arch"|"manjaro"|"endeavouros")
+            info "Attempting CCTK installation on Arch Linux..."
+            # Check if AUR helper is available
+            if command -v yay >/dev/null 2>&1; then
+                info "Using yay to install CCTK from AUR..."
+                if yay -S --noconfirm dell-command-configure 2>/dev/null; then
+                    cctk_installed=true
+                fi
+            elif command -v paru >/dev/null 2>&1; then
+                info "Using paru to install CCTK from AUR..."
+                if paru -S --noconfirm dell-command-configure 2>/dev/null; then
+                    cctk_installed=true
+                fi
+            else
+                warning "No AUR helper found. Trying manual installation..."
+                # Try to extract and install from RPM
+                if curl -L -o "cctk.rpm" "https://dl.dell.com/FOLDER10899486M/1/command-configure-4.12.0-366.rhel9.x86_64.rpm" 2>/dev/null; then
+                    if command -v rpm2cpio >/dev/null 2>&1; then
+                        info "Extracting CCTK from RPM..."
+                        rpm2cpio cctk.rpm | cpio -idmv 2>/dev/null
+                        if [ -f "opt/dell/dcc/cctk" ]; then
+                            sudo mkdir -p "/opt/dell/dcc"
+                            sudo cp -r opt/dell/dcc/* "/opt/dell/dcc/"
+                            sudo chmod +x "/opt/dell/dcc/cctk"
+                            cctk_installed=true
+                        fi
+                    fi
+                fi
+            fi
+            ;;
+    esac
+    
+    # Cleanup
+    cd /
+    rm -rf "$temp_dir"
+    
+    if [ "$cctk_installed" = true ]; then
+        success "CCTK installed successfully!"
+        return 0
+    else
+        warning "Automatic CCTK installation failed"
+        return 1
+    fi
+}
+
 # Check for required tools
 check_requirements() {
     log "Checking system requirements..."
     
     # Check for Dell Command | Configure Toolkit
     if [ ! -x "$CCTK_PATH" ]; then
-        error "Dell Command | Configure Toolkit (CCTK) not found at $CCTK_PATH"
+        warning "Dell Command | Configure Toolkit (CCTK) not found at $CCTK_PATH"
         echo ""
-        echo "CCTK is required for thermal management on Dell/Alienware systems."
-        echo "Please install it from:"
-        echo "  https://www.dell.com/support/kbdoc/000175395"
-        echo ""
-        read -p "Continue without CCTK? (thermal management will not work) (y/N): " continue_no_cctk
-        case "$continue_no_cctk" in
-            [Yy]* ) 
-                warning "Continuing without CCTK - thermal management will be disabled"
+        
+        # Offer automatic installation
+        read -p "Would you like to try automatic CCTK installation? (Y/n): " auto_install_cctk
+        case "$auto_install_cctk" in
+            [Nn]* )
+                info "Skipping automatic CCTK installation"
                 ;;
-            * ) 
-                echo "Installation cancelled"
-                exit 1
+            * )
+                if install_cctk_automatically; then
+                    success "CCTK installation completed successfully!"
+                    # Verify installation
+                    if [ -x "$CCTK_PATH" ]; then
+                        success "CCTK is now available and ready to use"
+                        return 0
+                    fi
+                fi
                 ;;
         esac
+        
+        # If automatic installation failed or was skipped
+        if [ ! -x "$CCTK_PATH" ]; then
+            echo ""
+            error "CCTK installation failed or was skipped"
+            echo "CCTK is required for thermal management on Dell/Alienware systems."
+            echo ""
+            echo "📋 Manual installation options:"
+            echo "  1. Download from Dell: https://www.dell.com/support/kbdoc/000175395"
+            echo "  2. Use distribution packages (if available)"
+            echo "  3. Check your system's package manager"
+            echo ""
+            
+            # Show distribution-specific instructions
+            case "$DISTRO" in
+                "ubuntu"|"debian"|"pop"|"mint"|"elementary")
+                    echo "💡 For Ubuntu/Debian:"
+                    echo "     wget https://dl.dell.com/FOLDER10899486M/1/command-configure_4.12.0-366.ubuntu22_amd64.deb"
+                    echo "     sudo dpkg -i command-configure_*.deb"
+                    ;;
+                "fedora"|"rhel"|"centos"|"rocky"|"almalinux")
+                    echo "💡 For Fedora/RHEL:"
+                    echo "     wget https://dl.dell.com/FOLDER10899486M/1/command-configure-4.12.0-366.rhel9.x86_64.rpm"
+                    echo "     sudo rpm -i command-configure-*.rpm"
+                    ;;
+                "arch"|"manjaro"|"endeavouros")
+                    echo "💡 For Arch Linux:"
+                    echo "     yay -S dell-command-configure  # or paru -S dell-command-configure"
+                    ;;
+            esac
+            
+            echo ""
+            read -p "Continue without CCTK? (thermal management will not work) (y/N): " continue_no_cctk
+            case "$continue_no_cctk" in
+                [Yy]* ) 
+                    warning "Continuing without CCTK - thermal management will be disabled"
+                    ;;
+                * ) 
+                    echo "Installation cancelled. Please install CCTK and run the installer again."
+                    exit 1
+                    ;;
+            esac
+        fi
     else
         success "Dell Command | Configure Toolkit found"
     fi
@@ -211,19 +345,19 @@ install_dependencies() {
         
         case "$DISTRO" in
             "ubuntu"|"debian"|"pop"|"mint"|"elementary")
-                DEPS="python3 lm-sensors curl wget systemd"
+                DEPS="python3 python3-psutil lm-sensors curl wget systemd jq"
                 ;;
             "fedora"|"rhel"|"centos"|"rocky"|"almalinux")
-                DEPS="python3 lm_sensors curl wget systemd"
+                DEPS="python3 python3-psutil lm_sensors curl wget systemd rpm2cpio jq"
                 ;;
             "opensuse"|"opensuse-leap"|"opensuse-tumbleweed")
-                DEPS="python3 sensors curl wget systemd"
+                DEPS="python3 python3-psutil sensors curl wget systemd rpm2cpio jq"
                 ;;
             "arch"|"manjaro"|"endeavouros")
-                DEPS="python lm_sensors curl wget systemd"
+                DEPS="python python-psutil lm_sensors curl wget systemd rpmextract jq"
                 ;;
             "alpine")
-                DEPS="python3 lm-sensors curl wget openrc"
+                DEPS="python3 py3-psutil lm-sensors curl wget openrc jq"
                 ;;
         esac
         
@@ -264,6 +398,11 @@ install_scripts() {
     sudo cp "$SCRIPT_DIR/scripts/alienware-thermal-status.sh" "$INSTALL_PREFIX/"
     sudo chmod +x "$INSTALL_PREFIX/alienware-thermal-status.sh"
     success "Installed: $INSTALL_PREFIX/alienware-thermal-status.sh"
+    
+    # Copy stealth mode script
+    sudo cp "$SCRIPT_DIR/scripts/alienware-stealth-mode.sh" "$INSTALL_PREFIX/"
+    sudo chmod +x "$INSTALL_PREFIX/alienware-stealth-mode.sh"
+    success "Installed: $INSTALL_PREFIX/alienware-stealth-mode.sh"
     
     # Remove existing thermal control script if it was replaced
     if [ "$SCRIPT_DIR/scripts/thermal-control.sh" -nt "$INSTALL_PREFIX/thermal-control.sh" ] 2>/dev/null; then
@@ -393,6 +532,13 @@ alias aw-cool='alienware-thermal-status.sh set cool'
 alias aw-performance='alienware-thermal-status.sh set performance'
 alias aw-service='alienware-thermal-status.sh service-status'
 alias aw-restart='alienware-thermal-status.sh restart-service'
+
+# Stealth Mode aliases
+alias aw-stealth='alienware-stealth-mode.sh'
+alias aw-stealth-on='alienware-stealth-mode.sh enable'
+alias aw-stealth-off='alienware-stealth-mode.sh disable'
+alias aw-stealth-toggle='alienware-stealth-mode.sh toggle'
+alias aw-stealth-status='alienware-stealth-mode.sh status'
 EOF
         success "Bash aliases installed"
         info "Run 'source ~/.bashrc' or restart your terminal to use aliases"
@@ -436,6 +582,7 @@ show_usage() {
     echo "  alienware-thermal-status.sh interactive  - Interactive thermal control"
     echo "  alienware-thermal-status.sh monitor      - Live thermal monitoring"
     echo "  alienware-thermal-status.sh set <mode>   - Set thermal mode"
+    echo "  alienware-stealth-mode.sh enable/disable - Stealth mode control"
     echo ""
     echo -e "${YELLOW}Convenient Aliases (after restart/source):${NC}"
     echo "  aw-thermal          - Thermal management script"
@@ -461,6 +608,8 @@ show_usage() {
     echo "  1. Run 'aw-status' to see current thermal status"
     echo "  2. Run 'aw-interactive' for guided thermal control"
     echo "  3. Run 'aw-monitor' for live temperature monitoring"
+    echo "  4. Run 'aw-stealth-on' to enable stealth mode (minimal lighting)"
+    echo "  5. Run 'aw-stealth-status' to check stealth mode status"
     echo ""
     if [ -x "$CCTK_PATH" ]; then
         echo -e "${GREEN}✅ Dell CCTK found - thermal management is fully functional${NC}"

@@ -23,6 +23,7 @@ NC='\033[0m' # No Color
 CCTK_PATH="/opt/dell/dcc/cctk"
 STATE_DIR="/var/tmp/alienware-control"
 THERMAL_STATE_FILE="$STATE_DIR/thermal_state"
+STEALTH_SCRIPT_PATH="$(dirname "$0")/alienware-stealth-mode.sh"
 
 # Temperature sensor paths
 TEMP_FILES=(
@@ -445,6 +446,12 @@ show_help() {
     echo "  report          - Generate monitoring report (for systemd timer)"
     echo "  temps           - Show temperature readings only"
     echo ""
+    echo -e "${YELLOW}Stealth Mode:${NC}"
+    echo "  stealth-enable  - Enable stealth mode (minimize all lighting)"
+    echo "  stealth-disable - Disable stealth mode (restore lighting)"
+    echo "  stealth-toggle  - Toggle stealth mode on/off"
+    echo "  stealth-status  - Show stealth mode status"
+    echo ""
     echo -e "${YELLOW}Examples:${NC}"
     echo "  $0 status                    # Show full status"
     echo "  $0 quick                     # Quick status overview"
@@ -525,6 +532,34 @@ case "$1" in
         battery_temp=$(read_battery_temperature)
         echo "CPU: ${cpu_temp}°C"
         echo "Battery: ${battery_temp}°C"
+        ;;
+    "stealth-enable")
+        if [ -x "$STEALTH_SCRIPT_PATH" ]; then
+            "$STEALTH_SCRIPT_PATH" enable
+        else
+            error "Stealth mode script not found at $STEALTH_SCRIPT_PATH"
+        fi
+        ;;
+    "stealth-disable")
+        if [ -x "$STEALTH_SCRIPT_PATH" ]; then
+            "$STEALTH_SCRIPT_PATH" disable
+        else
+            error "Stealth mode script not found at $STEALTH_SCRIPT_PATH"
+        fi
+        ;;
+    "stealth-toggle")
+        if [ -x "$STEALTH_SCRIPT_PATH" ]; then
+            "$STEALTH_SCRIPT_PATH" toggle
+        else
+            error "Stealth mode script not found at $STEALTH_SCRIPT_PATH"
+        fi
+        ;;
+    "stealth-status")
+        if [ -x "$STEALTH_SCRIPT_PATH" ]; then
+            "$STEALTH_SCRIPT_PATH" status
+        else
+            error "Stealth mode script not found at $STEALTH_SCRIPT_PATH"
+        fi
         ;;
     "help"|"-h"|"--help"|"")
         show_help
