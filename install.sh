@@ -126,7 +126,7 @@ detect_system() {
 # Get package manager for the distribution
 get_package_manager() {
     case "$DISTRO" in
-        "ubuntu"|"debian"|"pop"|"mint"|"elementary")
+        "ubuntu"|"debian"|"pop"|"mint"|"linuxmint"|"elementary")
             PKG_MANAGER="apt"
             PKG_INSTALL="sudo apt update && sudo apt install -y"
             PKG_CHECK="dpkg -l | grep -q"
@@ -210,7 +210,7 @@ install_dependencies() {
         log "Installing dependencies..."
         
         case "$DISTRO" in
-            "ubuntu"|"debian"|"pop"|"mint"|"elementary")
+            "ubuntu"|"debian"|"pop"|"mint"|"linuxmint"|"elementary")
                 DEPS="python3 lm-sensors curl wget systemd"
                 ;;
             "fedora"|"rhel"|"centos"|"rocky"|"almalinux")
@@ -318,6 +318,32 @@ EOF
     if [ -f "$SCRIPT_DIR/config/system-config.conf" ]; then
         sudo cp "$SCRIPT_DIR/config/system-config.conf" "$CONFIG_DIR_SYSTEM/"
         success "Installed system config: $CONFIG_DIR_SYSTEM/system-config.conf"
+    fi
+}
+
+# Configure CCTK sudoers
+configure_cctk_sudoers() {
+    log "Configuring CCTK sudoers for passwordless execution..."
+    
+    if [ -x "$CCTK_PATH" ]; then
+        # Check if sudoers entry already exists
+        if [ -f "/etc/sudoers.d/cctk" ] && grep -q "$CCTK_PATH" /etc/sudoers.d/cctk 2>/dev/null; then
+            info "CCTK sudoers entry already exists"
+        else
+            # Create sudoers entry for CCTK
+            echo "ALL ALL=(ALL) NOPASSWD: $CCTK_PATH" | sudo tee /etc/sudoers.d/cctk > /dev/null
+            sudo chmod 0440 /etc/sudoers.d/cctk
+            
+            # Verify sudoers syntax
+            if sudo visudo -c -f /etc/sudoers.d/cctk >/dev/null 2>&1; then
+                success "CCTK sudoers configured - passwordless sudo enabled"
+            else
+                error "Failed to configure CCTK sudoers (syntax error)"
+                sudo rm -f /etc/sudoers.d/cctk
+            fi
+        fi
+    else
+        warning "CCTK not found - skipping sudoers configuration"
     fi
 }
 
@@ -539,6 +565,7 @@ main() {
     create_directories
     install_scripts
     install_configs
+    configure_cctk_sudoers
     install_services
     install_aliases
     test_installation
